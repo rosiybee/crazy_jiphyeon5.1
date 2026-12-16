@@ -1228,14 +1228,28 @@
 
       // ---- 모든 캐릭터 렌더링 ----
       var renderT = now - (w.interpDelay || CFG.INTERP_DELAY_MS);
+      // 1) 각 캐릭터의 이번 프레임 위치 계산
+      var frameAt = {};
       for (var id in w.players) {
-        var pv = w.players[id];
         var ps = null;
         for (var j = 0; j < s.p.length; j++) if (s.p[j].id === id) { ps = s.p[j]; break; }
         if (!ps) continue;
         var pos, facing;
         if (id === w.myId && w.me && ps.s !== 'dead') { pos = w.me; facing = myDir ? (w.myFacing || myDir) : (w.myFacing || ps.f); }
         else { pos = this.interpPos(id, renderT) || ps; facing = ps.f; }
+        frameAt[id] = { ps: ps, x: pos.x, y: pos.y, f: facing };
+      }
+      // 2) 어부바: 위 마시멜로는 아래 마시멜로가 이번 프레임에 그려지는 자리에 그대로 붙임 (시간차 없음)
+      for (var rid in frameAt) {
+        var rf = frameAt[rid], cf = rf.ps.pg ? frameAt[rf.ps.pg] : null;
+        if (!cf || rf.ps.s === 'dead') continue;
+        rf.x = cf.x; rf.y = cf.y; rf.f = cf.f || rf.f;
+        if (rid === w.myId && w.me) { w.me.x = cf.x; w.me.y = cf.y; } // 내려온 뒤 옛 위치에서 끌려오지 않게
+      }
+      // 3) 그리기
+      for (var id in frameAt) {
+        var pv = w.players[id], fa = frameAt[id], ps = fa.ps;
+        var pos = fa, facing = fa.f;
         if (pv.rx == null) { pv.rx = pos.x; pv.ry = pos.y; }
         var mdx = pos.x - pv.rx, mdy = pos.y - pv.ry;
         pv.moving = Math.abs(mdx) + Math.abs(mdy) > 0.0015 * dt / 16;
